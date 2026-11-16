@@ -15,7 +15,7 @@ func (h *RestaurantsHTTPHandler) GetSlugInfo(rw http.ResponseWriter, r *http.Req
 	log := core_logger.FromContext(ctx)
 	responseHanlder := core_http_response.NewHTTPResponseHandler(log, rw)
 
-	slug, err := core_http_utils.GetSlugPathValue(r, "slug")
+	slug, err := core_http_utils.GetStringPathValue(r, "slug")
 	if err != nil {
 		responseHanlder.ErrorResponse(err, "failed to get slug path value")
 		return
