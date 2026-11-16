@@ -11,6 +11,9 @@ import (
 	core_postgres_pool "github.com/Vadick-do/table_flow/internal/core/repository/postgres/pool"
 	core_http_middleware "github.com/Vadick-do/table_flow/internal/core/transport/http/middleware"
 	core_http_server "github.com/Vadick-do/table_flow/internal/core/transport/http/server"
+	queue_postgres_repository "github.com/Vadick-do/table_flow/internal/features/queue/repository/postgres"
+	queue_service "github.com/Vadick-do/table_flow/internal/features/queue/service"
+	queue_transport_http "github.com/Vadick-do/table_flow/internal/features/queue/transport/http"
 	restaurants_postgres_repository "github.com/Vadick-do/table_flow/internal/features/restaurants/repository/postgres"
 	restaurants_service "github.com/Vadick-do/table_flow/internal/features/restaurants/service"
 	restaurants_transport_http "github.com/Vadick-do/table_flow/internal/features/restaurants/transport/http"
@@ -47,6 +50,12 @@ func main() {
 	restaurantsService := restaurants_service.NewRestaurantsService(restaurantsRepository)
 	restaurantsTransportHTTP := restaurants_transport_http.NewRestaurantsHTTPHandler(restaurantsService)
 
+	logger.Debug("initializing feature", zap.String("feature", "queue"))
+
+	queueRepository := queue_postgres_repository.NewQueueRepository(pool)
+	queueService := queue_service.NewQueueService(queueRepository)
+	queueTransportHTTP := queue_transport_http.NewQueueHTTPHandler(queueService)
+
 	logger.Debug("initializing HTTP server")
 	httpServer := core_http_server.NewHTTPServer(
 		core_http_server.NewConfigMust(),
@@ -59,6 +68,7 @@ func main() {
 
 	apiVersionRouter := core_http_server.NewApiVersionRouter(core_http_server.ApiVersion1)
 	apiVersionRouter.RegisterRoutes(restaurantsTransportHTTP.Routes()...)
+	apiVersionRouter.RegisterRoutes(queueTransportHTTP.Routes()...)
 	httpServer.RegisterAPIRouters(apiVersionRouter)
 
 	if err := httpServer.Run(ctx); err != nil {

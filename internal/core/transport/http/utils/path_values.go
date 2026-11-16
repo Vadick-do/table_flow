@@ -32,7 +32,7 @@ func GetIDPathValue(r *http.Request, key string) (uuid.UUID, error) {
 	return val, nil
 }
 
-func GetSlugPathValue(r *http.Request, key string) (*string, error) {
+func GetStringPathValue(r *http.Request, key string) (*string, error) {
 	pathValue := r.PathValue(key)
 	if pathValue == "" {
 		return nil, fmt.Errorf(
