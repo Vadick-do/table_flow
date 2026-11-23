@@ -2,9 +2,12 @@ package restaurants_postgres_repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/Vadick-do/table_flow/internal/core/domain"
+	core_errors "github.com/Vadick-do/table_flow/internal/core/errors"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func (r *RestaurantsRepository) CreateRestaurant(
@@ -41,6 +44,10 @@ func (r *RestaurantsRepository) CreateRestaurant(
 		&restaurantModel.CreatedAt,
 		&restaurantModel.UpdatedAt,
 	)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return domain.Restaurant{}, fmt.Errorf("scan error: %v: %w", err, core_errors.ErrConflict)
+	}
 	if err != nil {
 		return domain.Restaurant{}, fmt.Errorf("scan error: %w", err)
 	}

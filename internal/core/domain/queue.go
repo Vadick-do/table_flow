@@ -9,27 +9,6 @@ import (
 	"github.com/google/uuid"
 )
 
-type QueueStatus string
-
-const (
-	QueueStatusWaiting   QueueStatus = "waiting"
-	QueueStatusCalled    QueueStatus = "called"
-	QueueStatusConfirmed QueueStatus = "confirmed"
-	QueueStatusDelayed   QueueStatus = "delayed"
-	QueueStatusSeated    QueueStatus = "seated"
-	QueueStatusCancelled QueueStatus = "cancelled"
-	QueueStatusNoShow    QueueStatus = "no_show"
-)
-
-type NotificationChannel string
-
-const (
-	NotificationChannelWeb      NotificationChannel = "web"
-	NotificationChannelTelegram NotificationChannel = "telegram"
-	NotificationChannelMax      NotificationChannel = "max"
-	NotificationChannelNone     NotificationChannel = "none"
-)
-
 type QueueEntry struct {
 	ID                 uuid.UUID
 	RestaurantID       uuid.UUID
