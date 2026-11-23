@@ -2,11 +2,13 @@ package queue_postgres_repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/Vadick-do/table_flow/internal/core/domain"
 	core_errors "github.com/Vadick-do/table_flow/internal/core/errors"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func (r *QueueRepository) JoinQueue(
@@ -76,8 +78,12 @@ func (r *QueueRepository) JoinQueue(
 		&queueEntryModel.AnonymizedAt,
 		&queueEntryModel.UpdatedAt,
 	)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return domain.QueueEntry{}, 0, fmt.Errorf("scan error: %v: %w", err, core_errors.ErrConflict)
+	}
 	if err != nil {
-		return domain.QueueEntry{}, 0, fmt.Errorf("scan error: %v: %w", err, core_errors.ErrNotFound)
+		return domain.QueueEntry{}, 0, fmt.Errorf("scan error: %w", err)
 	}
 
 	queueEntryDomain := domain.NewQueueEntry(

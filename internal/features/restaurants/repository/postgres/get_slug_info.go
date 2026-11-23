@@ -82,7 +82,7 @@ func (r *RestaurantsRepository) GetSlugInfo(
 	}
 
 	if err := rows.Err(); err != nil {
-		return domain.Restaurant{}, []domain.Hall{}, fmt.Errorf("rosw error: %w", err)
+		return domain.Restaurant{}, []domain.Hall{}, fmt.Errorf("rows error: %w", err)
 	}
 
 	restaurantDomain := domain.NewRestaurant(

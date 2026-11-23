@@ -17,6 +17,9 @@ import (
 	restaurants_postgres_repository "github.com/Vadick-do/table_flow/internal/features/restaurants/repository/postgres"
 	restaurants_service "github.com/Vadick-do/table_flow/internal/features/restaurants/service"
 	restaurants_transport_http "github.com/Vadick-do/table_flow/internal/features/restaurants/transport/http"
+	tables_postgres_repository "github.com/Vadick-do/table_flow/internal/features/tables/repository/postgres"
+	tables_service "github.com/Vadick-do/table_flow/internal/features/tables/service"
+	tables_transport_http "github.com/Vadick-do/table_flow/internal/features/tables/transport/http"
 	"go.uber.org/zap"
 )
 
@@ -56,6 +59,11 @@ func main() {
 	queueService := queue_service.NewQueueService(queueRepository)
 	queueTransportHTTP := queue_transport_http.NewQueueHTTPHandler(queueService)
 
+	logger.Debug("initializing feature", zap.String("feature", "tables"))
+	tablesRepository := tables_postgres_repository.NewTablesRepository(pool)
+	tablesService := tables_service.NewTableService(tablesRepository)
+	tablesTransportHTTP := tables_transport_http.NewTablesHTTPHandler(tablesService)
+
 	logger.Debug("initializing HTTP server")
 	httpServer := core_http_server.NewHTTPServer(
 		core_http_server.NewConfigMust(),
@@ -69,6 +77,7 @@ func main() {
 	apiVersionRouter := core_http_server.NewApiVersionRouter(core_http_server.ApiVersion1)
 	apiVersionRouter.RegisterRoutes(restaurantsTransportHTTP.Routes()...)
 	apiVersionRouter.RegisterRoutes(queueTransportHTTP.Routes()...)
+	apiVersionRouter.RegisterRoutes(tablesTransportHTTP.Routes()...)
 	httpServer.RegisterAPIRouters(apiVersionRouter)
 
 	if err := httpServer.Run(ctx); err != nil {
