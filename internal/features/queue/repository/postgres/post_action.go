@@ -2,10 +2,12 @@ package queue_postgres_repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/Vadick-do/table_flow/internal/core/domain"
 	core_errors "github.com/Vadick-do/table_flow/internal/core/errors"
+	"github.com/jackc/pgx/v5"
 )
 
 func (r *QueueRepository) PostAction(
@@ -64,8 +66,11 @@ func (r *QueueRepository) PostAction(
 		&queueEntryModel.AnonymizedAt,
 		&queueEntryModel.UpdatedAt,
 	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.QueueEntry{}, fmt.Errorf("queue entry version conflict: %w", core_errors.ErrConflict)
+	}
 	if err != nil {
-		return domain.QueueEntry{}, fmt.Errorf("scan error: %v: %w", err, core_errors.ErrNotFound)
+		return domain.QueueEntry{}, fmt.Errorf("scan error: %w", err)
 	}
 
 	queueEntryDomain := domain.NewQueueEntry(

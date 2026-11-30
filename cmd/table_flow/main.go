@@ -65,9 +65,11 @@ func main() {
 	tablesTransportHTTP := tables_transport_http.NewTablesHTTPHandler(tablesService)
 
 	logger.Debug("initializing HTTP server")
+	httpConfig := core_http_server.NewConfigMust()
 	httpServer := core_http_server.NewHTTPServer(
-		core_http_server.NewConfigMust(),
+		httpConfig,
 		logger,
+		core_http_middleware.CORS(httpConfig.AllowedOrigins),
 		core_http_middleware.RequestID(),
 		core_http_middleware.Logger(logger),
 		core_http_middleware.Panic(),
