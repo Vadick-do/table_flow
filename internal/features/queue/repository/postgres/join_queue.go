@@ -8,6 +8,7 @@ import (
 	"github.com/Vadick-do/table_flow/internal/core/domain"
 	core_errors "github.com/Vadick-do/table_flow/internal/core/errors"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -17,6 +18,22 @@ func (r *QueueRepository) JoinQueue(
 ) (domain.QueueEntry, int, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.pool.OpTimeout())
 	defer cancel()
+
+	var isQueueOpen bool
+	err := r.pool.QueryRow(
+		ctx,
+		`SELECT is_queue_open FROM table_flow.restaurants WHERE id = $1;`,
+		queueEntry.RestaurantID,
+	).Scan(&isQueueOpen)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.QueueEntry{}, 0, fmt.Errorf("restaurant not found: %w", core_errors.ErrNotFound)
+	}
+	if err != nil {
+		return domain.QueueEntry{}, 0, fmt.Errorf("check restaurant queue open: %w", err)
+	}
+	if !isQueueOpen {
+		return domain.QueueEntry{}, 0, fmt.Errorf("restaurant queue is closed: %w", core_errors.ErrConflict)
+	}
 
 	query := `
 	INSERT INTO table_flow.queue_entries (
@@ -52,7 +69,7 @@ func (r *QueueRepository) JoinQueue(
 	)
 
 	var queueEntryModel QueueEntryModel
-	err := row.Scan(
+	err = row.Scan(
 		&queueEntryModel.ID,
 		&queueEntryModel.RestaurantID,
 		&queueEntryModel.HallID,

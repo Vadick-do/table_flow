@@ -16,6 +16,10 @@ func (s *QueueService) GetQueueStatus(
 		return domain.QueueEntry{}, 0, 0, fmt.Errorf("get queue status: %w", err)
 	}
 
+	if queueEntry.Status != domain.QueueStatusWaiting {
+		return queueEntry, 0, 0, nil
+	}
+
 	estimatedWaitMin := max((position-1)*10, 5)
 
 	return queueEntry, position, estimatedWaitMin, nil

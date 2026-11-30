@@ -7,6 +7,7 @@ import (
 	"github.com/Vadick-do/table_flow/internal/core/domain"
 	core_http_server "github.com/Vadick-do/table_flow/internal/core/transport/http/server"
 	queue_service "github.com/Vadick-do/table_flow/internal/features/queue/service"
+	"github.com/google/uuid"
 )
 
 type QueueHTTPHandler struct {
@@ -26,6 +27,29 @@ type QueueService interface {
 		ctx context.Context,
 		cmd queue_service.QueueActionCommand,
 	) (domain.QueueEntry, int, int, error)
+	GetHostess(
+		ctx context.Context,
+		restaurantID uuid.UUID,
+		hallID *uuid.UUID,
+		queueStatus *string,
+	) ([]domain.QueueEntry, error)
+	PostCall(
+		ctx context.Context,
+		queueEntryID uuid.UUID,
+		version int,
+	) (domain.QueueEntry, error)
+	PostSeat(
+		ctx context.Context,
+		queueEntryID uuid.UUID,
+		tableID uuid.UUID,
+		queueVersion int,
+		tableVersion int,
+	) (domain.QueueEntry, error)
+	PostNoShow(
+		ctx context.Context,
+		queueEntryID uuid.UUID,
+		version int,
+	) (domain.QueueEntry, error)
 }
 
 func NewQueueHTTPHandler(
@@ -52,6 +76,26 @@ func (h *QueueHTTPHandler) Routes() []core_http_server.Route {
 			Method:  http.MethodPost,
 			Path:    "/queue/{token}/action",
 			Handler: h.PostAction,
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/hostess/queue",
+			Handler: h.GetHostess,
+		},
+		{
+			Method:  http.MethodPost,
+			Path:    "/hostess/queue/{id}/call",
+			Handler: h.PostCall,
+		},
+		{
+			Method:  http.MethodPost,
+			Path:    "/hostess/queue/{id}/seat",
+			Handler: h.PostSeat,
+		},
+		{
+			Method:  http.MethodPost,
+			Path:    "/hostess/queue/{id}/no-show",
+			Handler: h.PostNoShow,
 		},
 	}
 }

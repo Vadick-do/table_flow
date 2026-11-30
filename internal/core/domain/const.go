@@ -38,3 +38,13 @@ func (s TableStatus) IsValid() bool {
 		return false
 	}
 }
+
+func (s QueueStatus) IsValid() bool {
+	switch s {
+	case QueueStatusWaiting, QueueStatusCalled, QueueStatusConfirmed,
+		QueueStatusDelayed, QueueStatusSeated, QueueStatusCancelled, QueueStatusNoShow:
+		return true
+	default:
+		return false
+	}
+}

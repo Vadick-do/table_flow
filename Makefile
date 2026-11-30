@@ -53,3 +53,21 @@ table-flow-run:
 	export POSTGRES_HOST=localhost && \
 	go mod tidy && \
 	go run cmd/table_flow/main.go
+
+logs_cleanup:
+	@read -p "Очистить все log файлы? Опасность утери логов. [y/N]: " ans; \
+	if [ "$$ans" = "y" ]; then \
+		rm -rf ${PROJECT_ROOT}/out/logs && \
+		echo "Файлы логов очищены"; \
+	else \
+		echo "Очистка логов отменена"; \
+	fi
+
+tableflowapp-deploy:
+	@docker compose up -d --build tableflowapp
+
+ps:
+	@docker compose ps
+
+tableflowapp-undeploy:
+	@docker compose down tableflowapp

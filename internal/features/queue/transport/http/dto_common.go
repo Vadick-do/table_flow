@@ -36,6 +36,32 @@ type QueueStatusDTOResponse struct {
 	CreatedAt        time.Time  `json:"created_at"`
 }
 
+type HostessDTO struct {
+	ID               uuid.UUID                  `json:"id"`
+	RestaurantID     uuid.UUID                  `json:"restaurant_id"`
+	HallID           *uuid.UUID                 `json:"hall_id"`
+	TicketNumber     string                     `json:"ticket_number"`
+	GuestName        string                     `json:"guest_name"`
+	Phone            *string                    `json:"phone"`
+	GuestCount       int                        `json:"guest_count"`
+	Comment          *string                    `json:"comment"`
+	PreferredChannel domain.NotificationChannel `json:"preferred_channel"`
+	Status           domain.QueueStatus         `json:"status"`
+	AssignedTableID  *uuid.UUID                 `json:"assigned_table_id"`
+	DelayMinutes     int                        `json:"delay_minutes"`
+	Version          int                        `json:"version"`
+	CreatedAt        time.Time                  `json:"created_at"`
+	CalledAt         *time.Time                 `json:"called_at"`
+	ConfirmedAt      *time.Time                 `json:"confirmed_at"`
+	SeatedAt         *time.Time                 `json:"seated_at,omitempty"`
+	CompletedAt      *time.Time                 `json:"completed_at,omitempty"`
+	UpdatedAt        time.Time                  `json:"updated_at"`
+}
+
+type QueueEntriesDTOResponse struct {
+	Entries []HostessDTO `json:"entries"`
+}
+
 func queueDTOFromDomain(queueEntry domain.QueueEntry, position int, estimatedWaitMin int) JoinQueueDTOResponse {
 	return JoinQueueDTOResponse{
 		ID:               queueEntry.ID,
@@ -90,5 +116,40 @@ func queueActionCommandFromDTO(dto PostActionRequest, token *string) queue_servi
 		Token:              *token,
 		Action:             dto.Action,
 		CancellationReason: dto.CancellationReason,
+	}
+}
+
+func hostessDTOFromDomain(entry domain.QueueEntry) HostessDTO {
+	return HostessDTO{
+		ID:               entry.ID,
+		RestaurantID:     entry.RestaurantID,
+		HallID:           entry.HallID,
+		TicketNumber:     entry.TicketNumber,
+		GuestName:        entry.GuestName,
+		Phone:            entry.Phone,
+		GuestCount:       entry.GuestCount,
+		Comment:          entry.Comment,
+		PreferredChannel: entry.PreferredChannel,
+		Status:           entry.Status,
+		AssignedTableID:  entry.AssignedTableID,
+		DelayMinutes:     entry.DelayMinutes,
+		Version:          entry.Version,
+		CreatedAt:        entry.CreatedAt,
+		CalledAt:         entry.CalledAt,
+		ConfirmedAt:      entry.ConfirmedAt,
+		SeatedAt:         entry.SeatedAt,
+		CompletedAt:      entry.CompletedAt,
+		UpdatedAt:        entry.UpdatedAt,
+	}
+}
+
+func queueEntriesDTOFromDomains(entries []domain.QueueEntry) QueueEntriesDTOResponse {
+	hostessDTOs := make([]HostessDTO, 0, len(entries))
+	for i := range entries {
+		hostessDTOs = append(hostessDTOs, hostessDTOFromDomain(entries[i]))
+	}
+
+	return QueueEntriesDTOResponse{
+		Entries: hostessDTOs,
 	}
 }
