@@ -21,12 +21,12 @@ func (h *QueueHTTPHandler) GetQueueStatus(rw http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	queueDomain, position, estimatedWaitMin, err := h.queueService.GetQueueStatus(ctx, token)
+	queueDomain, position, err := h.queueService.GetQueueStatus(ctx, token)
 	if err != nil {
-		responseHandler.ErrorResponse(err, "faield to get queue status")
+		responseHandler.ErrorResponse(err, "failed to get queue status")
 		return
 	}
 
-	response := GetQueueStatusResponse(queueStatusDTOFromDomain(queueDomain, position, estimatedWaitMin))
+	response := GetQueueStatusResponse(queueStatusDTOFromDomain(queueDomain, position))
 	responseHandler.JSONResponse(response, http.StatusOK)
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	core_errors "github.com/Vadick-do/table_flow/internal/core/errors"
 	"github.com/google/uuid"
@@ -29,6 +30,7 @@ type QueueEntry struct {
 	Version            int
 	CreatedAt          time.Time
 	CalledAt           *time.Time
+	HoldUntil          *time.Time
 	ConfirmedAt        *time.Time
 	SeatedAt           *time.Time
 	CompletedAt        *time.Time
@@ -70,60 +72,6 @@ func NewQueueEntryUninitialized(
 	}
 }
 
-func NewQueueEntry(
-	id uuid.UUID,
-	restaurantID uuid.UUID,
-	hallID *uuid.UUID,
-	ticketNumber string,
-	sessionToken string,
-	guestName string,
-	phone *string,
-	guestCount int,
-	comment *string,
-	preferredChannel NotificationChannel,
-	messengerUserID *string,
-	messengerChatID *string,
-	status QueueStatus,
-	assignedTableID *uuid.UUID,
-	delayMinutes int,
-	cancellationReason *string,
-	version int,
-	createdAt time.Time,
-	calledAt *time.Time,
-	confirmedAt *time.Time,
-	seatedAt *time.Time,
-	completedAt *time.Time,
-	anonymizedAt *time.Time,
-	updatedAt time.Time,
-) *QueueEntry {
-	return &QueueEntry{
-		ID:                 id,
-		RestaurantID:       restaurantID,
-		HallID:             hallID,
-		TicketNumber:       ticketNumber,
-		SessionToken:       sessionToken,
-		GuestName:          guestName,
-		Phone:              phone,
-		GuestCount:         guestCount,
-		Comment:            comment,
-		PreferredChannel:   preferredChannel,
-		MessengerUserID:    messengerUserID,
-		MessengerChatID:    messengerChatID,
-		Status:             status,
-		AssignedTableID:    assignedTableID,
-		DelayMinutes:       delayMinutes,
-		CancellationReason: cancellationReason,
-		Version:            version,
-		CreatedAt:          createdAt,
-		CalledAt:           calledAt,
-		ConfirmedAt:        confirmedAt,
-		SeatedAt:           seatedAt,
-		CompletedAt:        completedAt,
-		AnonymizedAt:       anonymizedAt,
-		UpdatedAt:          updatedAt,
-	}
-}
-
 func (q *QueueEntry) Validate() error {
 	if q.ID == uuid.Nil {
 		return fmt.Errorf("queue entry id is required: %w", core_errors.ErrInvalidArgument)
@@ -142,7 +90,7 @@ func (q *QueueEntry) Validate() error {
 	}
 
 	name := strings.TrimSpace(q.GuestName)
-	if len(name) < 2 || len(name) > 100 {
+	if count := utf8.RuneCountInString(name); count < 2 || count > 100 {
 		return fmt.Errorf("guest name must be between 2 and 100 characters: %w", core_errors.ErrInvalidArgument)
 	}
 
@@ -158,8 +106,7 @@ func (q *QueueEntry) Validate() error {
 	}
 
 	switch q.PreferredChannel {
-	case NotificationChannelWeb, NotificationChannelTelegram,
-		NotificationChannelMax, NotificationChannelNone:
+	case NotificationChannelWeb, NotificationChannelNone:
 	default:
 		return fmt.Errorf("invalid notification channel: %w", core_errors.ErrInvalidArgument)
 	}
@@ -169,4 +116,10 @@ func (q *QueueEntry) Validate() error {
 	}
 
 	return nil
+}
+
+type PushSubscription struct {
+	Endpoint string
+	P256dh   string
+	Auth     string
 }

@@ -9,31 +9,31 @@ import (
 )
 
 type JoinQueueDTOResponse struct {
-	ID               uuid.UUID  `json:"id"`
-	RestaurantID     uuid.UUID  `json:"restaurant_id"`
-	HallID           *uuid.UUID `json:"hall_id,omitempty"`
-	TicketNumber     string     `json:"ticket_number"`
-	SessionToken     string     `json:"session_token"`
-	Status           string     `json:"status"`
-	Position         int        `json:"position"`
-	EstimatedWaitMin int        `json:"estimated_wait_min"`
-	GuestName        string     `json:"guest_name"`
-	GuestCount       int        `json:"guest_count"`
-	CreatedAt        time.Time  `json:"created_at"`
+	ID           uuid.UUID  `json:"id"`
+	RestaurantID uuid.UUID  `json:"restaurant_id"`
+	HallID       *uuid.UUID `json:"hall_id,omitempty"`
+	TicketNumber string     `json:"ticket_number"`
+	SessionToken string     `json:"session_token"`
+	Status       string     `json:"status"`
+	Position     int        `json:"position"`
+	GuestName    string     `json:"guest_name"`
+	GuestCount   int        `json:"guest_count"`
+	CreatedAt    time.Time  `json:"created_at"`
 }
 
 type QueueStatusDTOResponse struct {
-	ID               uuid.UUID  `json:"id"`
-	RestaurantID     uuid.UUID  `json:"restaurant_id"`
-	HallID           *uuid.UUID `json:"hall_id,omitempty"`
-	TicketNumber     string     `json:"ticket_number"`
-	Status           string     `json:"status"`
-	Position         int        `json:"position"`
-	EstimatedWaitMin int        `json:"estimated_wait_min"`
-	GuestName        string     `json:"guest_name"`
-	GuestCount       int        `json:"guest_count"`
-	CalledAt         *time.Time `json:"called_at,omitempty"`
-	CreatedAt        time.Time  `json:"created_at"`
+	ID           uuid.UUID  `json:"id"`
+	RestaurantID uuid.UUID  `json:"restaurant_id"`
+	HallID       *uuid.UUID `json:"hall_id,omitempty"`
+	TicketNumber string     `json:"ticket_number"`
+	Status       string     `json:"status"`
+	Position     int        `json:"position"`
+	Version      int        `json:"version"`
+	GuestName    string     `json:"guest_name"`
+	GuestCount   int        `json:"guest_count"`
+	CalledAt     *time.Time `json:"called_at,omitempty"`
+	HoldUntil    *time.Time `json:"hold_until,omitempty"`
+	CreatedAt    time.Time  `json:"created_at"`
 }
 
 type HostessDTO struct {
@@ -52,6 +52,7 @@ type HostessDTO struct {
 	Version          int                        `json:"version"`
 	CreatedAt        time.Time                  `json:"created_at"`
 	CalledAt         *time.Time                 `json:"called_at"`
+	HoldUntil        *time.Time                 `json:"hold_until,omitempty"`
 	ConfirmedAt      *time.Time                 `json:"confirmed_at"`
 	SeatedAt         *time.Time                 `json:"seated_at,omitempty"`
 	CompletedAt      *time.Time                 `json:"completed_at,omitempty"`
@@ -62,35 +63,35 @@ type QueueEntriesDTOResponse struct {
 	Entries []HostessDTO `json:"entries"`
 }
 
-func queueDTOFromDomain(queueEntry domain.QueueEntry, position int, estimatedWaitMin int) JoinQueueDTOResponse {
+func queueDTOFromDomain(queueEntry domain.QueueEntry, position int) JoinQueueDTOResponse {
 	return JoinQueueDTOResponse{
-		ID:               queueEntry.ID,
-		RestaurantID:     queueEntry.RestaurantID,
-		HallID:           queueEntry.HallID,
-		TicketNumber:     queueEntry.TicketNumber,
-		SessionToken:     queueEntry.SessionToken,
-		Status:           string(queueEntry.Status),
-		Position:         position,
-		EstimatedWaitMin: estimatedWaitMin,
-		GuestName:        queueEntry.GuestName,
-		GuestCount:       queueEntry.GuestCount,
-		CreatedAt:        queueEntry.CreatedAt,
+		ID:           queueEntry.ID,
+		RestaurantID: queueEntry.RestaurantID,
+		HallID:       queueEntry.HallID,
+		TicketNumber: queueEntry.TicketNumber,
+		SessionToken: queueEntry.SessionToken,
+		Status:       string(queueEntry.Status),
+		Position:     position,
+		GuestName:    queueEntry.GuestName,
+		GuestCount:   queueEntry.GuestCount,
+		CreatedAt:    queueEntry.CreatedAt,
 	}
 }
 
-func queueStatusDTOFromDomain(queueEntry domain.QueueEntry, position int, estimatedWaitMin int) QueueStatusDTOResponse {
+func queueStatusDTOFromDomain(queueEntry domain.QueueEntry, position int) QueueStatusDTOResponse {
 	return QueueStatusDTOResponse{
-		ID:               queueEntry.ID,
-		RestaurantID:     queueEntry.RestaurantID,
-		HallID:           queueEntry.HallID,
-		TicketNumber:     queueEntry.TicketNumber,
-		Status:           string(queueEntry.Status),
-		Position:         position,
-		EstimatedWaitMin: estimatedWaitMin,
-		GuestName:        queueEntry.GuestName,
-		GuestCount:       queueEntry.GuestCount,
-		CalledAt:         queueEntry.CalledAt,
-		CreatedAt:        queueEntry.CreatedAt,
+		ID:           queueEntry.ID,
+		RestaurantID: queueEntry.RestaurantID,
+		HallID:       queueEntry.HallID,
+		TicketNumber: queueEntry.TicketNumber,
+		Status:       string(queueEntry.Status),
+		Position:     position,
+		Version:      queueEntry.Version,
+		GuestName:    queueEntry.GuestName,
+		GuestCount:   queueEntry.GuestCount,
+		CalledAt:     queueEntry.CalledAt,
+		HoldUntil:    queueEntry.HoldUntil,
+		CreatedAt:    queueEntry.CreatedAt,
 	}
 }
 
@@ -136,6 +137,7 @@ func hostessDTOFromDomain(entry domain.QueueEntry) HostessDTO {
 		Version:          entry.Version,
 		CreatedAt:        entry.CreatedAt,
 		CalledAt:         entry.CalledAt,
+		HoldUntil:        entry.HoldUntil,
 		ConfirmedAt:      entry.ConfirmedAt,
 		SeatedAt:         entry.SeatedAt,
 		CompletedAt:      entry.CompletedAt,

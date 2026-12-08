@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f1">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <title>TableFlow — очередь в ресторан</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="/">
+        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+        TableFlow
+      </a>
+      <div class="header-actions">
+        <a id="header-link" hidden class="header-link" href="/hostess">Для сотрудников <span aria-hidden="true">↗</span></a>
+        <button type="button" id="staff-logout" class="button secondary" hidden>Выйти</button>
+        <span id="logout-feedback" role="alert" hidden></span>
+      </div>
+    </div>
+  </header>
+  <main class="shell" id="app">
+    <p role="status">Загружаем…</p>
+  </main>
+  <footer class="site-footer">
+    <div class="shell footer-inner"><span>TableFlow</span><span>Электронная очередь в ресторан</span></div>
+  </footer>
+</body>
+</html>

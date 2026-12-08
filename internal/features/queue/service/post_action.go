@@ -12,10 +12,10 @@ import (
 func (s *QueueService) PostAction(
 	ctx context.Context,
 	cmd QueueActionCommand,
-) (domain.QueueEntry, int, int, error) {
+) (domain.QueueEntry, int, error) {
 	queueEntry, _, err := s.queueRepository.GetQueueStatus(ctx, &cmd.Token)
 	if err != nil {
-		return domain.QueueEntry{}, 0, 0, fmt.Errorf("get queue status: %w", err)
+		return domain.QueueEntry{}, 0, fmt.Errorf("get queue status: %w", err)
 	}
 
 	now := time.Now().UTC()
@@ -25,7 +25,7 @@ func (s *QueueService) PostAction(
 		if queueEntry.Status == domain.QueueStatusSeated ||
 			queueEntry.Status == domain.QueueStatusCancelled ||
 			queueEntry.Status == domain.QueueStatusNoShow {
-			return domain.QueueEntry{}, 0, 0, fmt.Errorf("cannot cancel entry with status %s: %w", queueEntry.Status, core_errors.ErrConflict)
+			return domain.QueueEntry{}, 0, fmt.Errorf("cannot cancel entry with status %s: %w", queueEntry.Status, core_errors.ErrConflict)
 		}
 		queueEntry.Status = domain.QueueStatusCancelled
 		queueEntry.CancellationReason = cmd.CancellationReason
@@ -33,21 +33,27 @@ func (s *QueueService) PostAction(
 		queueEntry.UpdatedAt = now
 
 	case "confirm":
-		if queueEntry.Status != domain.QueueStatusCalled {
-			return domain.QueueEntry{}, 0, 0, fmt.Errorf("cannot confirm entry with status %s: %w", queueEntry.Status, core_errors.ErrConflict)
+		if queueEntry.Status != domain.QueueStatusCalled && queueEntry.Status != domain.QueueStatusDelayed {
+			return domain.QueueEntry{}, 0, fmt.Errorf("cannot confirm entry with status %s: %w", queueEntry.Status, core_errors.ErrConflict)
 		}
 		queueEntry.Status = domain.QueueStatusConfirmed
 		queueEntry.ConfirmedAt = &now
 		queueEntry.UpdatedAt = now
 
+	case "delay":
+		if queueEntry.Status != domain.QueueStatusCalled && queueEntry.Status != domain.QueueStatusConfirmed {
+			return domain.QueueEntry{}, 0, fmt.Errorf("cannot delay entry with status %s: %w", queueEntry.Status, core_errors.ErrConflict)
+		}
+		queueEntry.Status = domain.QueueStatusDelayed
+
 	default:
-		return domain.QueueEntry{}, 0, 0, fmt.Errorf("unknown action %s: %w", cmd.Action, core_errors.ErrInvalidArgument)
+		return domain.QueueEntry{}, 0, fmt.Errorf("unknown action %s: %w", cmd.Action, core_errors.ErrInvalidArgument)
 	}
 
 	updatedEntry, err := s.queueRepository.PostAction(ctx, queueEntry)
 	if err != nil {
-		return domain.QueueEntry{}, 0, 0, fmt.Errorf("post queue action: %w", err)
+		return domain.QueueEntry{}, 0, fmt.Errorf("post queue action: %w", err)
 	}
 
-	return updatedEntry, 0, 0, nil
+	return updatedEntry, 0, nil
 }

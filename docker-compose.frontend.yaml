@@ -1,0 +1,21 @@
+services:
+  tableflowapp:
+    ports: !reset []
+
+  frontend:
+    build: ./frontend
+    environment:
+      API_URL: http://tableflowapp:5050
+      HOST: 0.0.0.0
+      STAFF_DB: /app/data/staff.sqlite
+      STAFF_RESTAURANT_SLUG: "${STAFF_RESTAURANT_SLUG:-}"
+      STAFF_USER: "${STAFF_USER:-staff}"
+      STAFF_PASSWORD: "${STAFF_PASSWORD:-}"
+      PUBLIC_BASE_URL: "${PUBLIC_BASE_URL:-}"
+    volumes:
+      - frontend-staff:/app/data
+    ports:
+      - "${FRONTEND_BIND:-127.0.0.1}:${FRONTEND_PORT:-3000}:3000"
+
+volumes:
+  frontend-staff:

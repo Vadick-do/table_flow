@@ -16,7 +16,7 @@ type JoinQueueRequest struct {
 	Phone            *string    `json:"phone" validate:"omitempty,min=10,max=20"`
 	GuestCount       int        `json:"guest_count" validate:"required,min=1,max=50"`
 	Comment          *string    `json:"comment" validate:"omitempty,max=500"`
-	PreferredChannel *string    `json:"preferred_channel" validate:"omitempty,oneof=web telegram max none"`
+	PreferredChannel *string    `json:"preferred_channel" validate:"omitempty,oneof=web none"`
 }
 
 type JoinQueueResponse JoinQueueDTOResponse
@@ -33,12 +33,12 @@ func (h *QueueHTTPHandler) JoinQueue(rw http.ResponseWriter, r *http.Request) {
 	}
 
 	cmd := joinQueueCommandFromDTO(request)
-	joinQueueDomain, position, estimatedWaitMin, err := h.queueService.JoinQueue(ctx, cmd)
+	joinQueueDomain, position, err := h.queueService.JoinQueue(ctx, cmd)
 	if err != nil {
 		responseHandler.ErrorResponse(err, "failed to join guest in queue")
 		return
 	}
 
-	response := queueDTOFromDomain(joinQueueDomain, position, estimatedWaitMin)
+	response := queueDTOFromDomain(joinQueueDomain, position)
 	responseHandler.JSONResponse(response, http.StatusCreated)
 }

@@ -2,112 +2,57 @@ package queue_postgres_repository
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/Vadick-do/table_flow/internal/core/domain"
-	core_errors "github.com/Vadick-do/table_flow/internal/core/errors"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
-func (r *QueueRepository) PostNoShow(
-	ctx context.Context,
-	queueEntryID uuid.UUID,
-	version int,
-) (domain.QueueEntry, error) {
+const (
+	activeCall  = `status IN ('called', 'confirmed', 'delayed')`
+	cancellable = `(status = 'waiting' OR (` + activeCall + ` AND hold_until > clock_timestamp()))`
+)
+
+// A terminal transition and the release of its table commit together.
+func finishedQueue(condition string) string {
+	return `
+	WITH finished AS (
+		UPDATE table_flow.queue_entries SET status = $1, cancellation_reason = $2, hold_until = NULL,
+			version = version + 1, completed_at = NOW(), updated_at = NOW()
+		WHERE ` + condition + ` RETURNING *
+	), released AS (
+		UPDATE table_flow.tables AS t SET status = 'free', version = t.version + 1, updated_at = NOW()
+		FROM finished AS q WHERE t.id = q.assigned_table_id AND t.status = 'reserved'
+	)
+	SELECT ` + queueColumns + ` FROM finished`
+}
+
+func (r *QueueRepository) PostNoShow(ctx context.Context, id uuid.UUID, version int) (domain.QueueEntry, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.pool.OpTimeout())
 	defer cancel()
 
-	query := `
-	UPDATE table_flow.queue_entries
-	SET status = 'no_show', version = version + 1, completed_at = NOW(), updated_at = NOW()
-	WHERE id = $1 AND version = $2 AND status IN ('called', 'confirmed', 'delayed')
-	RETURNING
-	id, restaurant_id, hall_id, ticket_number, session_token,
-    guest_name, phone, guest_count, comment, preferred_channel,
-    messenger_user_id, messenger_chat_id,
-    status, assigned_table_id, delay_minutes, cancellation_reason,
-    version, created_at, called_at, confirmed_at, seated_at,
-    completed_at, anonymized_at, updated_at;
-	`
+	return r.changedEntry(ctx, id, finishedQueue(`id = $3 AND version = $4 AND `+activeCall),
+		domain.QueueStatusNoShow, nil, id, version)
+}
 
-	row := r.pool.QueryRow(ctx, query, queueEntryID, version)
+func (r *QueueRepository) Cancel(ctx context.Context, id uuid.UUID, version int) (domain.QueueEntry, error) {
+	ctx, cancel := context.WithTimeout(ctx, r.pool.OpTimeout())
+	defer cancel()
 
-	var queueEntryModel QueueEntryModel
-	err := row.Scan(
-		&queueEntryModel.ID,
-		&queueEntryModel.RestaurantID,
-		&queueEntryModel.HallID,
-		&queueEntryModel.TicketNumber,
-		&queueEntryModel.SessionToken,
-		&queueEntryModel.GuestName,
-		&queueEntryModel.Phone,
-		&queueEntryModel.GuestCount,
-		&queueEntryModel.Comment,
-		&queueEntryModel.PreferredChannel,
-		&queueEntryModel.MessengerUserID,
-		&queueEntryModel.MessengerChatID,
-		&queueEntryModel.Status,
-		&queueEntryModel.AssignedTableID,
-		&queueEntryModel.DelayMinutes,
-		&queueEntryModel.CancellationReason,
-		&queueEntryModel.Version,
-		&queueEntryModel.CreatedAt,
-		&queueEntryModel.CalledAt,
-		&queueEntryModel.ConfirmedAt,
-		&queueEntryModel.SeatedAt,
-		&queueEntryModel.CompletedAt,
-		&queueEntryModel.AnonymizedAt,
-		&queueEntryModel.UpdatedAt,
-	)
+	return r.changedEntry(ctx, id, finishedQueue(`id = $3 AND version = $4 AND `+cancellable),
+		domain.QueueStatusCancelled, nil, id, version)
+}
 
-	if errors.Is(err, pgx.ErrNoRows) {
-		var exists bool
-		existsErr := r.pool.QueryRow(
-			ctx,
-			`SELECT EXISTS(SELECT 1 FROM table_flow.queue_entries WHERE id = $1);`,
-			queueEntryID,
-		).Scan(&exists)
-		if existsErr != nil {
-			return domain.QueueEntry{}, fmt.Errorf("check queue entry exists: %w", existsErr)
-		}
-		if !exists {
-			return domain.QueueEntry{}, fmt.Errorf("queue entry not found: %w", core_errors.ErrNotFound)
-		}
+func (r *QueueRepository) ExpireHolds(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, r.pool.OpTimeout())
+	defer cancel()
 
-		return domain.QueueEntry{}, fmt.Errorf("queue entry status or version conflict: %w", core_errors.ErrConflict)
-	}
+	_, err := r.pool.Exec(ctx, finishedQueue(`id IN (
+		SELECT id FROM table_flow.queue_entries WHERE `+activeCall+` AND hold_until <= statement_timestamp()
+		ORDER BY hold_until LIMIT 100 FOR UPDATE SKIP LOCKED
+	)`), domain.QueueStatusNoShow, nil)
 	if err != nil {
-		return domain.QueueEntry{}, fmt.Errorf("scan error: %w", err)
+		return fmt.Errorf("expire table holds: %w", err)
 	}
-
-	queueEntryDomain := domain.NewQueueEntry(
-		queueEntryModel.ID,
-		queueEntryModel.RestaurantID,
-		queueEntryModel.HallID,
-		queueEntryModel.TicketNumber,
-		queueEntryModel.SessionToken,
-		queueEntryModel.GuestName,
-		queueEntryModel.Phone,
-		queueEntryModel.GuestCount,
-		queueEntryModel.Comment,
-		queueEntryModel.PreferredChannel,
-		queueEntryModel.MessengerUserID,
-		queueEntryModel.MessengerChatID,
-		queueEntryModel.Status,
-		queueEntryModel.AssignedTableID,
-		queueEntryModel.DelayMinutes,
-		queueEntryModel.CancellationReason,
-		queueEntryModel.Version,
-		queueEntryModel.CreatedAt,
-		queueEntryModel.CalledAt,
-		queueEntryModel.ConfirmedAt,
-		queueEntryModel.SeatedAt,
-		queueEntryModel.CompletedAt,
-		queueEntryModel.AnonymizedAt,
-		queueEntryModel.UpdatedAt,
-	)
-
-	return *queueEntryDomain, nil
+	return nil
 }

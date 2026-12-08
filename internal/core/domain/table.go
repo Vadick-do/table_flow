@@ -17,6 +17,7 @@ type Table struct {
 	MinSeats     int
 	MaxSeats     int
 	Status       TableStatus
+	IsHeld       bool
 	Version      int
 	CreatedAt    time.Time
 	UpdatedAt    time.Time

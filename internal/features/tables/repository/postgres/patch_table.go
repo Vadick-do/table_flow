@@ -20,21 +20,38 @@ func (r *TablesRepository) PatchTable(
 	ctx, cancel := context.WithTimeout(ctx, r.pool.OpTimeout())
 	defer cancel()
 
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return domain.Table{}, fmt.Errorf("begin table update: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var currentVersion int
+	err = tx.QueryRow(ctx, `SELECT version FROM table_flow.tables WHERE id = $1 FOR UPDATE`, tableID).Scan(&currentVersion)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Table{}, core_errors.ErrNotFound
+	}
+	if err != nil {
+		return domain.Table{}, fmt.Errorf("lock table: %w", err)
+	}
+	if currentVersion != version {
+		return domain.Table{}, fmt.Errorf("table version conflict: %w", core_errors.ErrConflict)
+	}
+
 	query := `
 	UPDATE table_flow.tables
 	SET status = $1, version = version + 1, updated_at = NOW()
-	WHERE id = $2 AND version = $3
+	WHERE id = $2 AND NOT EXISTS (
+		SELECT 1 FROM table_flow.queue_entries WHERE assigned_table_id = $2
+			AND status IN ('called', 'confirmed', 'delayed')
+	)
 	RETURNING id, restaurant_id, hall_id, table_number, min_seats, max_seats, status, version, created_at, updated_at;
 	`
 
-	row := r.pool.QueryRow(ctx, query,
-		status,
-		tableID,
-		version,
-	)
+	row := tx.QueryRow(ctx, query, status, tableID)
 
 	var tableModel TableModel
-	err := row.Scan(
+	err = row.Scan(
 		&tableModel.ID,
 		&tableModel.RestaurantID,
 		&tableModel.HallID,
@@ -47,23 +64,14 @@ func (r *TablesRepository) PatchTable(
 		&tableModel.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		var exists bool
-		existsErr := r.pool.QueryRow(
-			ctx,
-			`SELECT EXISTS(SELECT 1 FROM table_flow.tables WHERE id = $1);`,
-			tableID,
-		).Scan(&exists)
-		if existsErr != nil {
-			return domain.Table{}, fmt.Errorf("check table exists: %w", existsErr)
-		}
-		if !exists {
-			return domain.Table{}, fmt.Errorf("table not found: %w", core_errors.ErrNotFound)
-		}
-
-		return domain.Table{}, fmt.Errorf("table version conflict: %w", core_errors.ErrConflict)
+		return domain.Table{}, fmt.Errorf("table is held for a ticket: %w", core_errors.ErrConflict)
 	}
 	if err != nil {
 		return domain.Table{}, fmt.Errorf("scan error: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return domain.Table{}, fmt.Errorf("commit table update: %w", err)
 	}
 
 	tableDomain := domain.NewTable(

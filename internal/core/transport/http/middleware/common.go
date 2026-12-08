@@ -3,6 +3,8 @@ package core_http_middleware
 import (
 	"context"
 	"net/http"
+	"path"
+	"regexp"
 	"strings"
 	"time"
 
@@ -15,6 +17,8 @@ import (
 const (
 	requestIDHeader = "X-Request-ID"
 )
+
+var ticketPathPattern = regexp.MustCompile(`(/queue/status/)[^/]+|(/queue/)[^/]+(/(?:action|push)(?:/|$))`)
 
 func CORS(allowedOriginsList []string) Middleware {
 	allowedOrigins := make(map[string]struct{})
@@ -31,7 +35,7 @@ func CORS(allowedOriginsList []string) Middleware {
 
 			if _, ok := allowedOrigins[origin]; ok {
 				w.Header().Set("Access-Control-Allow-Origin", origin)
-				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 			}
 
@@ -65,10 +69,11 @@ func Logger(log *core_logger.Logger) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			requestID := r.Header.Get(requestIDHeader)
+			logPath := ticketPathPattern.ReplaceAllString(path.Clean(r.URL.Path), "${1}${2}{token}${3}")
 
 			l := log.With(
 				zap.String("request_id", requestID),
-				zap.String("url", r.URL.String()),
+				zap.String("url", logPath),
 			)
 
 			ctx := context.WithValue(r.Context(), "log", l)

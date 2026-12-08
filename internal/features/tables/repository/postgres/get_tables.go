@@ -18,8 +18,10 @@ func (r *TablesRepository) GetTables(
 	defer cancel()
 
 	query := `
-	SELECT id, restaurant_id, hall_id, table_number, min_seats, max_seats, status, version, created_at, updated_at
-	FROM table_flow.tables
+	SELECT id, restaurant_id, hall_id, table_number, min_seats, max_seats, status, version, created_at, updated_at,
+		EXISTS (SELECT 1 FROM table_flow.queue_entries q WHERE q.assigned_table_id = t.id
+			AND q.status IN ('called', 'confirmed', 'delayed'))
+	FROM table_flow.tables AS t
 	WHERE restaurant_id = $1
   	AND ($2::uuid IS NULL OR hall_id = $2)
   	AND ($3::text IS NULL OR status = $3::text::table_flow.table_status)
@@ -41,6 +43,7 @@ func (r *TablesRepository) GetTables(
 	tablesDomains := make([]domain.Table, 0)
 	for rows.Next() {
 		var tableModel TableModel
+		var held bool
 		err := rows.Scan(
 			&tableModel.ID,
 			&tableModel.RestaurantID,
@@ -52,6 +55,7 @@ func (r *TablesRepository) GetTables(
 			&tableModel.Version,
 			&tableModel.CreatedAt,
 			&tableModel.UpdatedAt,
+			&held,
 		)
 		if err != nil {
 			return []domain.Table{}, fmt.Errorf("scan error: %w", err)
@@ -70,6 +74,7 @@ func (r *TablesRepository) GetTables(
 			tableModel.UpdatedAt,
 		)
 
+		tableDomain.IsHeld = held
 		tablesDomains = append(tablesDomains, *tableDomain)
 	}
 

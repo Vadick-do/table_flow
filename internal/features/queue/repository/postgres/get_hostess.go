@@ -18,13 +18,7 @@ func (r *QueueRepository) GetHostess(
 	defer cancel()
 
 	query := `
-	SELECT
-    id, restaurant_id, hall_id, ticket_number, session_token,
-    guest_name, phone, guest_count, comment, preferred_channel,
-    messenger_user_id, messenger_chat_id,
-    status, assigned_table_id, delay_minutes, cancellation_reason,
-    version, created_at, called_at, confirmed_at, seated_at,
-    completed_at, anonymized_at, updated_at
+	SELECT ` + queueColumns + `
 	FROM table_flow.queue_entries
 	WHERE restaurant_id = $1
   	AND ($2::uuid IS NULL OR hall_id = $2)
@@ -50,65 +44,11 @@ func (r *QueueRepository) GetHostess(
 	queueEntriesDomains := make([]domain.QueueEntry, 0)
 
 	for rows.Next() {
-		var queueEntryModel QueueEntryModel
-		err := rows.Scan(
-			&queueEntryModel.ID,
-			&queueEntryModel.RestaurantID,
-			&queueEntryModel.HallID,
-			&queueEntryModel.TicketNumber,
-			&queueEntryModel.SessionToken,
-			&queueEntryModel.GuestName,
-			&queueEntryModel.Phone,
-			&queueEntryModel.GuestCount,
-			&queueEntryModel.Comment,
-			&queueEntryModel.PreferredChannel,
-			&queueEntryModel.MessengerUserID,
-			&queueEntryModel.MessengerChatID,
-			&queueEntryModel.Status,
-			&queueEntryModel.AssignedTableID,
-			&queueEntryModel.DelayMinutes,
-			&queueEntryModel.CancellationReason,
-			&queueEntryModel.Version,
-			&queueEntryModel.CreatedAt,
-			&queueEntryModel.CalledAt,
-			&queueEntryModel.ConfirmedAt,
-			&queueEntryModel.SeatedAt,
-			&queueEntryModel.CompletedAt,
-			&queueEntryModel.AnonymizedAt,
-			&queueEntryModel.UpdatedAt,
-		)
+		entry, err := scanQueueEntry(rows)
 		if err != nil {
-			return []domain.QueueEntry{}, fmt.Errorf("scan error: %w", err)
+			return nil, fmt.Errorf("scan queue entry: %w", err)
 		}
-
-		queueEntryDomain := domain.NewQueueEntry(
-			queueEntryModel.ID,
-			queueEntryModel.RestaurantID,
-			queueEntryModel.HallID,
-			queueEntryModel.TicketNumber,
-			queueEntryModel.SessionToken,
-			queueEntryModel.GuestName,
-			queueEntryModel.Phone,
-			queueEntryModel.GuestCount,
-			queueEntryModel.Comment,
-			queueEntryModel.PreferredChannel,
-			queueEntryModel.MessengerUserID,
-			queueEntryModel.MessengerChatID,
-			queueEntryModel.Status,
-			queueEntryModel.AssignedTableID,
-			queueEntryModel.DelayMinutes,
-			queueEntryModel.CancellationReason,
-			queueEntryModel.Version,
-			queueEntryModel.CreatedAt,
-			queueEntryModel.CalledAt,
-			queueEntryModel.ConfirmedAt,
-			queueEntryModel.SeatedAt,
-			queueEntryModel.CompletedAt,
-			queueEntryModel.AnonymizedAt,
-			queueEntryModel.UpdatedAt,
-		)
-
-		queueEntriesDomains = append(queueEntriesDomains, *queueEntryDomain)
+		queueEntriesDomains = append(queueEntriesDomains, entry)
 	}
 	if err := rows.Err(); err != nil {
 		return []domain.QueueEntry{}, fmt.Errorf("rows error: %w", err)

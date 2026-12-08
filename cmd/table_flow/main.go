@@ -6,11 +6,15 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
+
+	webpush "github.com/SherClockHolmes/webpush-go"
 
 	core_logger "github.com/Vadick-do/table_flow/internal/core/logger"
 	core_postgres_pool "github.com/Vadick-do/table_flow/internal/core/repository/postgres/pool"
 	core_http_middleware "github.com/Vadick-do/table_flow/internal/core/transport/http/middleware"
 	core_http_server "github.com/Vadick-do/table_flow/internal/core/transport/http/server"
+	queue_push "github.com/Vadick-do/table_flow/internal/features/queue/push"
 	queue_postgres_repository "github.com/Vadick-do/table_flow/internal/features/queue/repository/postgres"
 	queue_service "github.com/Vadick-do/table_flow/internal/features/queue/service"
 	queue_transport_http "github.com/Vadick-do/table_flow/internal/features/queue/transport/http"
@@ -24,6 +28,16 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "-generate-vapid" {
+		privateKey, publicKey, err := webpush.GenerateVAPIDKeys()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Printf("WEB_PUSH_PUBLIC_KEY=%s\nWEB_PUSH_PRIVATE_KEY=%s\n", publicKey, privateKey)
+		return
+	}
+
 	ctx, cancel := signal.NotifyContext(
 		context.Background(),
 		syscall.SIGINT, syscall.SIGTERM,
@@ -56,7 +70,34 @@ func main() {
 	logger.Debug("initializing feature", zap.String("feature", "queue"))
 
 	queueRepository := queue_postgres_repository.NewQueueRepository(pool)
-	queueService := queue_service.NewQueueService(queueRepository)
+	push, err := queue_push.New(os.Getenv("WEB_PUSH_PUBLIC_KEY"), os.Getenv("WEB_PUSH_PRIVATE_KEY"), os.Getenv("WEB_PUSH_SUBJECT"))
+	if err != nil {
+		logger.Fatal("configure web push", zap.Error(err))
+	}
+	queueService := queue_service.NewQueueService(queueRepository, push)
+
+	workerCtx, stopWorker := context.WithCancel(ctx)
+	workerDone := make(chan struct{})
+	go func() {
+		defer close(workerDone)
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		for {
+			if err := queueRepository.ExpireHolds(workerCtx); err != nil && workerCtx.Err() == nil {
+				logger.Warn("failed to expire holds", zap.Error(err))
+			}
+			select {
+			case <-workerCtx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+	defer func() {
+		stopWorker()
+		<-workerDone
+	}()
+
 	queueTransportHTTP := queue_transport_http.NewQueueHTTPHandler(queueService)
 
 	logger.Debug("initializing feature", zap.String("feature", "tables"))

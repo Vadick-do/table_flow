@@ -1,0 +1,9 @@
+*
+!package.json
+!package-lock.json
+!server.mjs
+!staff-api.mjs
+!staff-store.mjs
+!ticket-events.mjs
+!public/
+!public/**

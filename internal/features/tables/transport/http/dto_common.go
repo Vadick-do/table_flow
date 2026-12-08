@@ -15,6 +15,7 @@ type TableDTOResponse struct {
 	MinSeats     int                `json:"min_seats"`
 	MaxSeats     int                `json:"max_seats"`
 	Status       domain.TableStatus `json:"status"`
+	IsHeld       bool               `json:"is_held"`
 	Version      int                `json:"version"`
 	CreatedAt    time.Time          `json:"created_at"`
 	UpdatedAt    time.Time          `json:"updated_at"`
@@ -33,6 +34,7 @@ func tableDTOFromDomain(table domain.Table) TableDTOResponse {
 		MinSeats:     table.MinSeats,
 		MaxSeats:     table.MaxSeats,
 		Status:       table.Status,
+		IsHeld:       table.IsHeld,
 		Version:      table.Version,
 		CreatedAt:    table.CreatedAt,
 		UpdatedAt:    table.UpdatedAt,

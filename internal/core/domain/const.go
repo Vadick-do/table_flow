@@ -15,10 +15,8 @@ const (
 type NotificationChannel string
 
 const (
-	NotificationChannelWeb      NotificationChannel = "web"
-	NotificationChannelTelegram NotificationChannel = "telegram"
-	NotificationChannelMax      NotificationChannel = "max"
-	NotificationChannelNone     NotificationChannel = "none"
+	NotificationChannelWeb  NotificationChannel = "web"
+	NotificationChannelNone NotificationChannel = "none"
 )
 
 type TableStatus string

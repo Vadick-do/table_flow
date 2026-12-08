@@ -20,3 +20,11 @@ func (s *QueueService) PostNoShow(
 
 	return queueEntry, nil
 }
+
+func (s *QueueService) Cancel(ctx context.Context, id uuid.UUID, version int) (domain.QueueEntry, error) {
+	return s.queueRepository.Cancel(ctx, id, version)
+}
+
+func (s *QueueService) ExtendHold(ctx context.Context, id uuid.UUID, version int) (domain.QueueEntry, error) {
+	return s.queueRepository.ExtendHold(ctx, id, version)
+}

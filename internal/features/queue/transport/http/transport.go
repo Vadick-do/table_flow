@@ -18,15 +18,15 @@ type QueueService interface {
 	JoinQueue(
 		ctx context.Context,
 		cmd queue_service.JoinQueueCommand,
-	) (domain.QueueEntry, int, int, error)
+	) (domain.QueueEntry, int, error)
 	GetQueueStatus(
 		ctx context.Context,
 		token *string,
-	) (domain.QueueEntry, int, int, error)
+	) (domain.QueueEntry, int, error)
 	PostAction(
 		ctx context.Context,
 		cmd queue_service.QueueActionCommand,
-	) (domain.QueueEntry, int, int, error)
+	) (domain.QueueEntry, int, error)
 	GetHostess(
 		ctx context.Context,
 		restaurantID uuid.UUID,
@@ -37,7 +37,13 @@ type QueueService interface {
 		ctx context.Context,
 		queueEntryID uuid.UUID,
 		version int,
-	) (domain.QueueEntry, error)
+		tableID *uuid.UUID,
+		tableVersion *int,
+	) (domain.QueueEntry, string, error)
+	PushKey() string
+	Subscribe(context.Context, string, domain.PushSubscription) error
+	Cancel(context.Context, uuid.UUID, int) (domain.QueueEntry, error)
+	ExtendHold(context.Context, uuid.UUID, int) (domain.QueueEntry, error)
 	PostSeat(
 		ctx context.Context,
 		queueEntryID uuid.UUID,
@@ -92,10 +98,10 @@ func (h *QueueHTTPHandler) Routes() []core_http_server.Route {
 			Path:    "/hostess/queue/{id}/seat",
 			Handler: h.PostSeat,
 		},
-		{
-			Method:  http.MethodPost,
-			Path:    "/hostess/queue/{id}/no-show",
-			Handler: h.PostNoShow,
-		},
+		{Method: http.MethodGet, Path: "/queue/push-key", Handler: h.PushKey},
+		{Method: http.MethodPut, Path: "/queue/{token}/push", Handler: h.Subscribe},
+		{Method: http.MethodPost, Path: "/hostess/queue/{id}/no-show", Handler: h.staffAction(h.queueService.PostNoShow)},
+		{Method: http.MethodPost, Path: "/hostess/queue/{id}/cancel", Handler: h.staffAction(h.queueService.Cancel)},
+		{Method: http.MethodPost, Path: "/hostess/queue/{id}/extend", Handler: h.staffAction(h.queueService.ExtendHold)},
 	}
 }

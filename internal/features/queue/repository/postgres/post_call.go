@@ -2,112 +2,53 @@ package queue_postgres_repository
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/Vadick-do/table_flow/internal/core/domain"
-	core_errors "github.com/Vadick-do/table_flow/internal/core/errors"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 func (r *QueueRepository) PostCall(
 	ctx context.Context,
-	queueEntryID uuid.UUID,
+	entryID uuid.UUID,
 	version int,
+	tableID *uuid.UUID,
+	tableVersion *int,
 ) (domain.QueueEntry, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.pool.OpTimeout())
 	defer cancel()
 
-	query := `
-	UPDATE table_flow.queue_entries
-	SET status = 'called', called_at = NOW(), version = version + 1, updated_at = NOW()
-	WHERE id = $1 AND version = $2 AND status = 'waiting'
-	RETURNING
-	id, restaurant_id, hall_id, ticket_number, session_token,
-    guest_name, phone, guest_count, comment, preferred_channel,
-    messenger_user_id, messenger_chat_id,
-    status, assigned_table_id, delay_minutes, cancellation_reason,
-    version, created_at, called_at, confirmed_at, seated_at,
-    completed_at, anonymized_at, updated_at; 
-	`
-
-	row := r.pool.QueryRow(ctx, query, queueEntryID, version)
-
-	var queueEntryModel QueueEntryModel
-	err := row.Scan(
-		&queueEntryModel.ID,
-		&queueEntryModel.RestaurantID,
-		&queueEntryModel.HallID,
-		&queueEntryModel.TicketNumber,
-		&queueEntryModel.SessionToken,
-		&queueEntryModel.GuestName,
-		&queueEntryModel.Phone,
-		&queueEntryModel.GuestCount,
-		&queueEntryModel.Comment,
-		&queueEntryModel.PreferredChannel,
-		&queueEntryModel.MessengerUserID,
-		&queueEntryModel.MessengerChatID,
-		&queueEntryModel.Status,
-		&queueEntryModel.AssignedTableID,
-		&queueEntryModel.DelayMinutes,
-		&queueEntryModel.CancellationReason,
-		&queueEntryModel.Version,
-		&queueEntryModel.CreatedAt,
-		&queueEntryModel.CalledAt,
-		&queueEntryModel.ConfirmedAt,
-		&queueEntryModel.SeatedAt,
-		&queueEntryModel.CompletedAt,
-		&queueEntryModel.AnonymizedAt,
-		&queueEntryModel.UpdatedAt,
+	const query = `
+	WITH entry AS (
+		SELECT id, restaurant_id, hall_id, guest_count
+		FROM table_flow.queue_entries WHERE id = $1 AND version = $2 AND status = 'waiting'
+		FOR UPDATE
+	), chosen AS (
+		SELECT t.id FROM entry AS q
+		JOIN table_flow.tables AS t ON t.restaurant_id = q.restaurant_id
+		JOIN table_flow.halls AS h ON h.id = t.hall_id AND h.restaurant_id = t.restaurant_id
+		WHERE t.status = 'free' AND h.is_active
+			AND (q.hall_id IS NULL OR t.hall_id = q.hall_id)
+			AND q.guest_count BETWEEN t.min_seats AND t.max_seats
+			AND ($3::uuid IS NULL OR (t.id = $3 AND t.version = $4))
+		ORDER BY t.max_seats, t.table_number, t.id
+		LIMIT 1 FOR UPDATE OF t SKIP LOCKED
+	), held AS (
+		UPDATE table_flow.tables AS t SET status = 'reserved', version = t.version + 1, updated_at = NOW()
+		FROM chosen WHERE t.id = chosen.id RETURNING t.id
+	), called AS (
+		UPDATE table_flow.queue_entries AS q
+		SET status = 'called', version = q.version + 1, assigned_table_id = held.id,
+			called_at = NOW(), hold_until = NOW() + make_interval(mins => restaurant.call_timeout_min), updated_at = NOW()
+		FROM entry, held, table_flow.restaurants AS restaurant
+		WHERE q.id = entry.id AND restaurant.id = entry.restaurant_id
+		RETURNING q.*
 	)
+	SELECT ` + queueColumns + ` FROM called`
 
-	if errors.Is(err, pgx.ErrNoRows) {
-		var exists bool
-		existsErr := r.pool.QueryRow(
-			ctx,
-			`SELECT EXISTS(SELECT 1 FROM table_flow.queue_entries WHERE id = $1);`,
-			queueEntryID,
-		).Scan(&exists)
-		if existsErr != nil {
-			return domain.QueueEntry{}, fmt.Errorf("check queue entry exists: %w", existsErr)
-		}
-		if !exists {
-			return domain.QueueEntry{}, fmt.Errorf("queue entry not found: %w", core_errors.ErrNotFound)
-		}
-
-		return domain.QueueEntry{}, fmt.Errorf("queue entry status or version conflict: %w", core_errors.ErrConflict)
-	}
+	entry, err := r.changedEntry(ctx, entryID, query, entryID, version, tableID, tableVersion)
 	if err != nil {
-		return domain.QueueEntry{}, fmt.Errorf("scan error: %w", err)
+		return domain.QueueEntry{}, fmt.Errorf("reserve a compatible free table for the call: %w", err)
 	}
-
-	queueEntryDomain := domain.NewQueueEntry(
-		queueEntryModel.ID,
-		queueEntryModel.RestaurantID,
-		queueEntryModel.HallID,
-		queueEntryModel.TicketNumber,
-		queueEntryModel.SessionToken,
-		queueEntryModel.GuestName,
-		queueEntryModel.Phone,
-		queueEntryModel.GuestCount,
-		queueEntryModel.Comment,
-		queueEntryModel.PreferredChannel,
-		queueEntryModel.MessengerUserID,
-		queueEntryModel.MessengerChatID,
-		queueEntryModel.Status,
-		queueEntryModel.AssignedTableID,
-		queueEntryModel.DelayMinutes,
-		queueEntryModel.CancellationReason,
-		queueEntryModel.Version,
-		queueEntryModel.CreatedAt,
-		queueEntryModel.CalledAt,
-		queueEntryModel.ConfirmedAt,
-		queueEntryModel.SeatedAt,
-		queueEntryModel.CompletedAt,
-		queueEntryModel.AnonymizedAt,
-		queueEntryModel.UpdatedAt,
-	)
-
-	return *queueEntryDomain, nil
+	return entry, nil
 }

@@ -10,7 +10,7 @@ import (
 )
 
 type PostActionRequest struct {
-	Action             string  `json:"action" validate:"required,oneof=cancel confirm"`
+	Action             string  `json:"action" validate:"required,oneof=cancel confirm delay"`
 	CancellationReason *string `json:"cancellation_reason" validate:"omitempty,max=500"`
 }
 
@@ -34,12 +34,12 @@ func (h *QueueHTTPHandler) PostAction(rw http.ResponseWriter, r *http.Request) {
 	}
 
 	cmd := queueActionCommandFromDTO(request, token)
-	queueDomain, position, estimatedWaitMin, err := h.queueService.PostAction(ctx, cmd)
+	queueDomain, position, err := h.queueService.PostAction(ctx, cmd)
 	if err != nil {
 		responseHandler.ErrorResponse(err, "failed to post action")
 		return
 	}
 
-	response := PostActionResponse(queueStatusDTOFromDomain(queueDomain, position, estimatedWaitMin))
+	response := PostActionResponse(queueStatusDTOFromDomain(queueDomain, position))
 	responseHandler.JSONResponse(response, http.StatusOK)
 }
